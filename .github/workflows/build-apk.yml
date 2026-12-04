@@ -1,0 +1,34 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project (unzips if uploaded as .zip)
+        run: |
+          if [ ! -f settings.gradle ]; then
+            for z in *.zip; do [ -e "$z" ] && unzip -oq "$z" -d _src; done || true
+          fi
+          S=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$S" ]; then echo "settings.gradle not found"; ls -R | head -50; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.2'
+      - name: Build debug APK
+        run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp "$PROJECT_DIR"/app/build/outputs/apk/debug/app-debug.apk out/SmartTVNews.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartTVNews-apk
+          path: out/SmartTVNews.apk
